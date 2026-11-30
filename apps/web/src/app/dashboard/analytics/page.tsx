@@ -197,10 +197,17 @@ export default function AnalyticsDashboardPage() {
       {/* KPI Cards Row */}
       <div className="metric-grid" style={{ marginBottom: '24px' }}>
         <div className="metric-card">
-          <div className="metric-card-header">
+          <div className="metric-card-head">
             <span className="metric-label">Total Requests</span>
-            <div className="metric-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <div className="metric-icon-wrap">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
               </svg>
             </div>
@@ -208,14 +215,14 @@ export default function AnalyticsDashboardPage() {
           <div className="metric-value">
             {overviewLoading ? '...' : (overview?.totalRequests ?? 0).toLocaleString()}
           </div>
-          <div className="metric-hint">Requests in selected {range} window</div>
+          <div className="metric-sub">Requests in selected {range} window</div>
         </div>
 
         <div className="metric-card">
-          <div className="metric-card-header">
+          <div className="metric-card-head">
             <span className="metric-label">Error Rate</span>
             <div
-              className="metric-icon"
+              className="metric-icon-wrap"
               style={{
                 color:
                   (overview?.errorRate ?? 0) > 5
@@ -223,9 +230,22 @@ export default function AnalyticsDashboardPage() {
                     : (overview?.errorRate ?? 0) > 0
                       ? '#f59e0b'
                       : 'var(--success)',
+                background:
+                  (overview?.errorRate ?? 0) > 5
+                    ? 'rgba(255, 107, 107, 0.12)'
+                    : (overview?.errorRate ?? 0) > 0
+                      ? 'rgba(245, 158, 11, 0.12)'
+                      : 'rgba(62, 207, 142, 0.12)',
               }}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <circle cx="12" cy="12" r="10" />
                 <line x1="12" y1="8" x2="12" y2="12" />
                 <line x1="12" y1="16" x2="12.01" y2="16" />
@@ -245,14 +265,21 @@ export default function AnalyticsDashboardPage() {
           >
             {overviewLoading ? '...' : `${overview?.errorRate ?? 0}%`}
           </div>
-          <div className="metric-hint">Status codes 4xx and 5xx</div>
+          <div className="metric-sub">Status codes 4xx and 5xx</div>
         </div>
 
         <div className="metric-card">
-          <div className="metric-card-header">
+          <div className="metric-card-head">
             <span className="metric-label">p95 Latency</span>
-            <div className="metric-icon" style={{ color: 'var(--accent)' }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <div className="metric-icon-wrap" style={{ color: 'var(--accent)' }}>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <circle cx="12" cy="12" r="10" />
                 <polyline points="12 6 12 12 16 14" />
               </svg>
@@ -261,14 +288,24 @@ export default function AnalyticsDashboardPage() {
           <div className="metric-value">
             {overviewLoading ? '...' : `${overview?.p95LatencyMs ?? 0} ms`}
           </div>
-          <div className="metric-hint">95% of calls respond faster than this</div>
+          <div className="metric-sub">95% of calls respond faster than this</div>
         </div>
 
         <div className="metric-card">
-          <div className="metric-card-header">
+          <div className="metric-card-head">
             <span className="metric-label">Throttled (429)</span>
-            <div className="metric-icon" style={{ color: '#f59e0b' }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <div
+              className="metric-icon-wrap"
+              style={{ color: '#f59e0b', background: 'rgba(245, 158, 11, 0.12)' }}
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
               </svg>
             </div>
@@ -276,7 +313,7 @@ export default function AnalyticsDashboardPage() {
           <div className="metric-value">
             {overviewLoading ? '...' : (overview?.throttledRequests ?? 0).toLocaleString()}
           </div>
-          <div className="metric-hint">Rate limit exceeded drops</div>
+          <div className="metric-sub">Rate limit exceeded drops</div>
         </div>
       </div>
 

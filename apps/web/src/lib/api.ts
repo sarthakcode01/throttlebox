@@ -14,6 +14,7 @@ import type {
   RotateKeyRequest,
   Plan,
   PlanConfig,
+  OrgQuotaStatus,
   AnalyticsOverview,
   AnalyticsUsageBucket,
   AnalyticsLatencyBucket,
@@ -191,6 +192,8 @@ export const api = {
   // ---- Organization & Tiers --------------------------------------------
 
   getOrgPlan: () => request<{ plan: PlanConfig }>('/api/org/plan'),
+
+  getOrgQuota: () => request<OrgQuotaStatus>('/api/org/quota'),
 
   updateOrgPlan: (plan: Plan) =>
     request<{ ok: boolean; plan: PlanConfig }>('/api/org/plan', {

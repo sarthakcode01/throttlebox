@@ -5,6 +5,7 @@ import { db } from '../db/client.js';
 import { orgMembers, orgs, users } from '../db/schema.js';
 import { hashPassword, verifyPassword } from '../auth/password.js';
 import { createSession, destroySession, CSRF_COOKIE, SESSION_COOKIE } from '../auth/session.js';
+import { generateSessionToken } from '../auth/token.js';
 import { seedFlagshipService } from '../mock/seed.js';
 import { createRateLimit } from '../http/rateLimit.js';
 import { config, isProduction, isTest } from '../config.js';
@@ -147,7 +148,10 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
           ...cookieOptions,
           expires: session.expiresAt,
         })
-        .setCookie(CSRF_COOKIE, session.csrfToken, csrfCookieOptions);
+        .setCookie(CSRF_COOKIE, session.csrfToken, {
+          ...csrfCookieOptions,
+          expires: session.expiresAt,
+        });
 
       return reply.code(201).send({ user, org });
     },
@@ -211,7 +215,10 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         ...cookieOptions,
         expires: session.expiresAt,
       })
-      .setCookie(CSRF_COOKIE, session.csrfToken, csrfCookieOptions);
+      .setCookie(CSRF_COOKIE, session.csrfToken, {
+        ...csrfCookieOptions,
+        expires: session.expiresAt,
+      });
 
     return reply.send({ user: { id: user.id, email: user.email, name: user.name } });
   });
@@ -248,6 +255,15 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         .where(eq(orgs.id, request.auth.orgId))
         .limit(1);
       org = row ?? null;
+    }
+
+    // If the session cookie survived (e.g. across a browser restart) while the
+    // CSRF cookie was missing or cleared, re-issue it so mutations work.
+    if (!request.cookies[CSRF_COOKIE]) {
+      reply.setCookie(CSRF_COOKIE, generateSessionToken(), {
+        ...csrfCookieOptions,
+        expires: new Date(Date.now() + config.SESSION_TTL_SECONDS * 1000),
+      });
     }
 
     return reply.send({ user, org, role: request.auth.role });

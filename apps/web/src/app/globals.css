@@ -2321,11 +2321,22 @@ main.auth-split-layout,
   flex-shrink: 0;
 }
 
+.dashboard-nav-item > span:first-of-type {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .dashboard-nav-badge {
   margin-left: auto;
-  font-size: 0.6875rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 0.625rem;
   font-weight: 700;
-  padding: 2px 6px;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  padding: 2px 7px;
   border-radius: 999px;
   background: rgba(62, 207, 142, 0.12);
   color: var(--success);

@@ -15,6 +15,15 @@ export default function RateLimitsPage() {
     queryKey: ['org-plan'],
     queryFn: api.getOrgPlan,
   });
+  const {
+    data: quotaData,
+    isFetching: quotaFetching,
+    refetch: refetchQuota,
+  } = useQuery({
+    queryKey: ['org-quota'],
+    queryFn: api.getOrgQuota,
+    refetchInterval: 10_000,
+  });
 
   const plan = planData?.plan;
   const currentPlan = plan?.name?.toLowerCase() ?? session?.org?.plan ?? 'free';
@@ -22,12 +31,19 @@ export default function RateLimitsPage() {
   const requestsPerWindow = plan?.requestsPerWindow ?? (isPro ? 5000 : 100);
   const burstAllowance = plan?.burstAllowance ?? (isPro ? 1.2 : 1.0);
   const maxCapacity = Math.round(requestsPerWindow * burstAllowance);
+  const effectiveLimit = quotaData?.limit ?? maxCapacity;
+  const usedCount = quotaData?.used ?? 0;
+  const remainingCount = quotaData?.remaining ?? effectiveLimit;
+  const usagePct =
+    effectiveLimit > 0 ? Math.min(100, Math.round((usedCount / effectiveLimit) * 100)) : 0;
+  const isExhausted = quotaData ? remainingCount === 0 : false;
 
   const planMutation = useMutation({
     mutationFn: (newPlan: Plan) => api.updateOrgPlan(newPlan),
     onSuccess: async () => {
       setError(null);
       await queryClient.invalidateQueries({ queryKey: ['org-plan'] });
+      await queryClient.invalidateQueries({ queryKey: ['org-quota'] });
       await queryClient.invalidateQueries({ queryKey: ['me'] });
     },
     onError: (err) => {
@@ -166,6 +182,95 @@ export default function RateLimitsPage() {
             </div>
           </div>
         )}
+
+        {/* Live Remaining Limit Meter */}
+        <div
+          style={{
+            background: '#090c10',
+            border: `1px solid ${isExhausted ? 'rgba(239, 68, 68, 0.45)' : 'var(--border)'}`,
+            borderRadius: '8px',
+            padding: '16px 20px',
+            marginBottom: '16px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              marginBottom: '10px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text)' }}>
+                Live Window Remaining
+              </span>
+              <span
+                style={{
+                  fontSize: '0.75rem',
+                  fontFamily: 'var(--font-mono)',
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  background: isExhausted
+                    ? 'rgba(239, 68, 68, 0.15)'
+                    : 'rgba(91, 140, 255, 0.12)',
+                  color: isExhausted ? '#ef4444' : 'var(--accent)',
+                  fontWeight: 600,
+                }}
+              >
+                {remainingCount.toLocaleString()} / {effectiveLimit.toLocaleString()} remaining
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              {quotaData?.resetAt && (
+                <span className="muted" style={{ fontSize: '0.75rem', fontFamily: 'var(--font-mono)' }}>
+                  Resets at {new Date(quotaData.resetAt * 1000).toLocaleTimeString()}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => void refetchQuota()}
+                disabled={quotaFetching}
+                className="secondary-button"
+                style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+              >
+                {quotaFetching ? 'Refreshing…' : 'Refresh'}
+              </button>
+            </div>
+          </div>
+
+          <div className="sidebar-quota-bar" style={{ height: '8px', marginBottom: '8px' }}>
+            <div
+              className="sidebar-quota-fill"
+              style={{
+                width: `${usagePct}%`,
+                background: isExhausted
+                  ? '#ef4444'
+                  : usagePct >= 80
+                    ? '#f59e0b'
+                    : isPro
+                      ? 'linear-gradient(90deg, #5b8cff 0%, #3ecf8e 100%)'
+                      : 'var(--accent)',
+              }}
+            />
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: '0.75rem',
+              color: 'var(--muted)',
+              fontFamily: 'var(--font-mono)',
+            }}
+          >
+            <span>Used in current 1h window: {usedCount.toLocaleString()} req</span>
+            <span>{usagePct}% consumed</span>
+          </div>
+        </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontSize: '0.8125rem', color: 'var(--muted)' }}>

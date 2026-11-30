@@ -52,6 +52,15 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     retry: false,
   });
 
+  // Query live sliding-window quota usage from Redis
+  const { data: quotaData } = useQuery({
+    queryKey: ['org-quota'],
+    queryFn: api.getOrgQuota,
+    enabled: Boolean(sessionData?.org?.id),
+    refetchInterval: 10_000,
+    retry: false,
+  });
+
   const logoutMutation = useMutation({
     mutationFn: api.logout,
     onSuccess: async () => {
@@ -166,6 +175,13 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const requestsPerWindow = planData?.plan?.requestsPerWindow ?? (isPro ? 5000 : 100);
   const burstAllowance = planData?.plan?.burstAllowance ?? (isPro ? 1.2 : 1.0);
   const maxCapacity = Math.round(requestsPerWindow * burstAllowance);
+  const effectiveLimit = quotaData?.limit ?? maxCapacity;
+  const usedCount = quotaData?.used ?? 0;
+  const remainingCount = quotaData?.remaining ?? effectiveLimit;
+  const usagePct =
+    effectiveLimit > 0 ? Math.min(100, Math.round((usedCount / effectiveLimit) * 100)) : 0;
+  const isExhausted = quotaData ? remainingCount === 0 : false;
+  const isNearLimit = !isExhausted && usagePct >= 80;
 
   const navItems: NavItem[] = [
     {
@@ -214,7 +230,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       ),
     },
     {
-      label: 'API Docs & Explorer',
+      label: 'API Docs',
       href: '/dashboard/docs',
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -222,10 +238,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
         </svg>
       ),
-      badge: 'OpenAPI 3.1',
+      badge: 'OAS 3.1',
     },
     {
-      label: 'Rate Limits & Tiers',
+      label: 'Rate Limits',
       href: '/dashboard/rate-limits',
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -242,10 +258,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
         </svg>
       ),
-      badge: 'Chaos Engine',
+      badge: 'Faults',
     },
     {
-      label: 'Time-Travel Playground',
+      label: 'Playground',
       href: '/dashboard/playground',
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -253,7 +269,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           <polyline points="12 7 12 12 15 14" />
         </svg>
       ),
-      badge: 'Replay & Diff',
+      badge: 'Replay',
     },
   ];
 
@@ -328,29 +344,45 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         {/* Quota Mini Progress Box */}
         <div className="sidebar-quota-box">
           <div className="sidebar-quota-title">
-            <span style={{ color: 'var(--muted)' }}>Window Capacity</span>
-            <span style={{ color: isPro ? 'var(--success)' : 'var(--accent)' }}>
-              {requestsPerWindow.toLocaleString()} req/hr
+            <span style={{ color: 'var(--muted)' }}>Window Usage</span>
+            <span
+              style={{
+                color: isExhausted
+                  ? '#ef4444'
+                  : isNearLimit
+                    ? '#f59e0b'
+                    : isPro
+                      ? 'var(--success)'
+                      : 'var(--accent)',
+              }}
+            >
+              {usedCount.toLocaleString()} / {effectiveLimit.toLocaleString()}
             </span>
           </div>
           <div className="sidebar-quota-bar">
             <div
               className="sidebar-quota-fill"
               style={{
-                width: isPro ? '85%' : '35%',
-                background: isPro
-                  ? 'linear-gradient(90deg, #5b8cff 0%, #3ecf8e 100%)'
-                  : 'var(--accent)',
+                width: `${usagePct}%`,
+                background: isExhausted
+                  ? '#ef4444'
+                  : isNearLimit
+                    ? '#f59e0b'
+                    : isPro
+                      ? 'linear-gradient(90deg, #5b8cff 0%, #3ecf8e 100%)'
+                      : 'var(--accent)',
               }}
             />
           </div>
           <div className="sidebar-quota-sub">
-            <span>Burst: {maxCapacity.toLocaleString()}</span>
+            <span style={{ color: isExhausted ? '#ef4444' : undefined, fontWeight: isExhausted ? 600 : undefined }}>
+              {isExhausted ? '0 left (Limit reached)' : `${remainingCount.toLocaleString()} left`}
+            </span>
             <Link
               href="/dashboard/rate-limits"
               style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 600 }}
             >
-              {isPro ? 'Manage' : 'Upgrade &rarr;'}
+              {isPro ? 'Manage' : 'Upgrade →'}
             </Link>
           </div>
         </div>

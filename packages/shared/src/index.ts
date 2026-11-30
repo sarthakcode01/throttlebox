@@ -105,6 +105,15 @@ export interface RateLimitResult {
   retryAfter?: number; // seconds (present if allowed === false)
 }
 
+export interface OrgQuotaStatus {
+  plan: Plan;
+  used: number;
+  limit: number;
+  remaining: number;
+  windowSeconds: number;
+  resetAt: number; // Unix epoch seconds
+}
+
 // ---------------------------------------------------------------------------
 // API contracts
 // ---------------------------------------------------------------------------

@@ -95,3 +95,54 @@ export async function checkRateLimit(options: CheckRateLimitOptions): Promise<Ra
     };
   }
 }
+
+export interface OrgRateLimitStatus {
+  used: number;
+  limit: number;
+  remaining: number;
+  resetAt: number;
+}
+
+/**
+ * Read-only inspection of an organization's current sliding-window usage in Redis.
+ * Prunes expired entries without recording a new request.
+ */
+export async function getOrgRateLimitStatus(
+  orgId: string,
+  limit: number,
+  windowSeconds: number,
+): Promise<OrgRateLimitStatus> {
+  const bucketKey = `rate:org:${orgId}`;
+  const nowMs = Date.now();
+  const windowMs = windowSeconds * 1000;
+  const windowStart = nowMs - windowMs;
+
+  try {
+    await redis.zremrangebyscore(bucketKey, '-inf', windowStart);
+    const used = await redis.zcard(bucketKey);
+    const oldest = await redis.zrange(bucketKey, 0, 0, 'WITHSCORES');
+
+    let resetAt = Math.ceil((nowMs + windowMs) / 1000);
+    if (oldest.length >= 2 && oldest[1]) {
+      const oldestMs = Number(oldest[1]);
+      if (Number.isFinite(oldestMs)) {
+        resetAt = Math.ceil((oldestMs + windowMs) / 1000);
+      }
+    }
+
+    return {
+      used,
+      limit,
+      remaining: Math.max(0, limit - used),
+      resetAt,
+    };
+  } catch (err) {
+    console.error('[ratelimit] Redis error in getOrgRateLimitStatus:', err);
+    return {
+      used: 0,
+      limit,
+      remaining: limit,
+      resetAt: Math.ceil((nowMs + windowMs) / 1000),
+    };
+  }
+}
